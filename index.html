@@ -258,7 +258,9 @@
     if (m) return m[1];
     if (/QUA_HAN/.test(s)) return 'Mạng chậm, chờ quá 5 phút chưa thấy máy chủ trả lời. Bấm "Gửi lại" để thử tiếp.\nNếu vẫn lỗi, gửi ảnh qua mail tới ' + HOP_THU_DU_PHONG + '.';
     if (/HET_HAN_MUC/.test(s)) return 'Hôm nay hệ thống đã nhận quá nhiều hồ sơ.\nVui lòng gửi ảnh qua mail tới ' + HOP_THU_DU_PHONG + '.';
-    return 'Gửi chưa được (có thể do mạng yếu). Bấm "Gửi lại" để thử tiếp.\nNếu vẫn lỗi, gửi ảnh qua mail tới ' + HOP_THU_DU_PHONG + '.';
+    // Kem chi tiet loi that (03/12: loi khong lap lai duoc tren may -> can cau loi that tu dien thoai).
+    return 'Gửi chưa được (có thể do mạng yếu). Bấm "Gửi lại" để thử tiếp.\nNếu vẫn lỗi, gửi ảnh qua mail tới ' + HOP_THU_DU_PHONG + '.' +
+      (s ? '\n(Chi tiết: ' + s.slice(0, 150) + ')' : '');
   }
 
   function chuanBi(thongTin) {
