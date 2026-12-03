@@ -31,6 +31,10 @@
   .nut svg { width:20px; height:20px; flex:none; }
   .nut-chon { background:var(--la-nhat); color:var(--la-dam); border:1.5px dashed var(--la); font-size:16px; }
   .hai-nut { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+  .chon-hop { border:0; padding:0; margin:16px 0 0; }
+  .chon-hop legend { padding:0; font-weight:600; color:var(--la-dam); font-size:15px; }
+  .chon-hop label { display:flex; align-items:center; gap:10px; padding:9px 2px; font-size:15px; cursor:pointer; overflow-wrap:anywhere; }
+  .chon-hop input { width:20px; height:20px; margin:0; flex:none; accent-color:var(--la-dam); }
   .nhac { font-size:13px; color:var(--phu); text-align:center; margin:8px 0 0; }
   .hai-nut .nut { margin-top:0; padding:14px 6px; gap:6px; font-size:15px; white-space:nowrap; }
   .nut-gui { background:var(--la-dam); color:#fff; border:1.5px solid var(--la-dam); font-size:18px; padding:15px 18px; }
@@ -89,6 +93,13 @@
     <p class="nhac">Không chọn được tệp PDF? Xin mở trang bằng Chrome hoặc Safari.</p>
     <ul id="dsTep"></ul>
     <div id="dem"></div>
+
+    <!-- 03/12: chu yeu cau chon hop thu nhan, mac dinh tailieu. value la khoa, may chu doi ra dia chi. -->
+    <fieldset class="chon-hop">
+      <legend>Gửi tới hộp thư</legend>
+      <label><input type="radio" name="nhan" value="tailieu" checked> cdts.pshn.tailieu@gmail.com</label>
+      <label><input type="radio" name="nhan" value="hclv"> cdts.pshn.hclv@gmail.com</label>
+    </fieldset>
 
     <p id="loi" role="alert"></p>
     <p id="tienDo" aria-live="polite"></p>
@@ -252,6 +263,11 @@
               headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
           .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
           .then(function (kq) { if (!kq || kq.ok !== true) throw new Error(kq && kq.loi || 'tra loi la'); return kq; });
+    // May chu cu (chua co o chon hop thu) khong tra "nhan" va gui vao tailieu -> bao loi, khong im lang.
+    p = p.then(function (kq) {
+      if (goi.nhan !== 'tailieu' && (!kq || kq.nhan !== goi.nhan)) throw new Error('MAY_CHU_CU');
+      return kq;
+    });
     return hanGio(p, HAN_GUI_PHAN, 'QUA_HAN');
   }
 
@@ -260,6 +276,7 @@
     var m = /SAI:(.*)$/.exec(s);
     if (m) return m[1];
     if (/QUA_HAN/.test(s)) return 'Mạng chậm, chờ quá 5 phút chưa thấy máy chủ trả lời. Bấm "Gửi lại" để thử tiếp.\nNếu vẫn lỗi, gửi ảnh qua mail tới ' + HOP_THU_DU_PHONG + '.';
+    if (/MAY_CHU_CU/.test(s)) return 'Hộp thư cdts.pshn.hclv@gmail.com chưa nhận được (hệ thống đang cập nhật).\nTệp đã được gửi vào ' + HOP_THU_DU_PHONG + '.';
     if (/HET_HAN_MUC/.test(s)) return 'Hôm nay hệ thống đã nhận quá nhiều hồ sơ.\nVui lòng gửi ảnh qua mail tới ' + HOP_THU_DU_PHONG + '.';
     // Kem chi tiet loi that (03/12: loi khong lap lai duoc tren may -> can cau loi that tu dien thoai).
     return 'Gửi chưa được (có thể do mạng yếu). Bấm "Gửi lại" để thử tiếp.\nNếu vẫn lỗi, gửi ảnh qua mail tới ' + HOP_THU_DU_PHONG + '.' +
@@ -283,7 +300,7 @@
           return docBase64(t.blob, t.ten).then(function (d) { return { ten: t.ten, loai: t.loai, duLieu: d }; });
         })).then(function (tep) {
           return { hoTen: thongTin.hoTen, namSinh: thongTin.namSinh, ghiChu: thongTin.ghiChu,
-                   bay: thongTin.bay, ma: ma, phan: i + 1, tongPhan: cacPhan.length, tep: tep };
+                   bay: thongTin.bay, nhan: thongTin.nhan, ma: ma, phan: i + 1, tongPhan: cacPhan.length, tep: tep };
         });
       })).then(function (goiCacPhan) { return { ma: ma, cacPhan: goiCacPhan, daGui: 0, soTep: kq.length }; });
     });
@@ -302,14 +319,16 @@
     baoLoi('');
     $('hoTen').value = vietHoaTen($('hoTen').value);
     var tt = { hoTen: $('hoTen').value, namSinh: $('namSinh').value.trim(),
-               ghiChu: $('ghiChu').value.trim(), bay: $('bay').value };
+               ghiChu: $('ghiChu').value.trim(), bay: $('bay').value,
+               nhan: ($('f').querySelector('input[name=nhan]:checked') || { value: 'tailieu' }).value };
     var nam = new Date().getFullYear();
     if (!tt.hoTen) { baoLoi('Vui lòng nhập họ và tên.'); $('hoTen').focus(); return; }
     if (!/^\d{4}$/.test(tt.namSinh) || +tt.namSinh < 1900 || +tt.namSinh > nam) { baoLoi('Năm sinh gồm 4 chữ số, ví dụ 1990.'); $('namSinh').focus(); return; }
     if (!danhSach.length) { baoLoi('Vui lòng bấm "Chọn ảnh" hoặc "Chọn tệp PDF" để chọn ít nhất 1 tệp.'); return; }
 
     // Doi ten / nam sinh sau lan loi -> chuan bi lai tu dau.
-    if (guiDo && (guiDo.cacPhan[0].hoTen !== tt.hoTen || guiDo.cacPhan[0].namSinh !== tt.namSinh)) guiDo = null;
+    if (guiDo && (guiDo.cacPhan[0].hoTen !== tt.hoTen || guiDo.cacPhan[0].namSinh !== tt.namSinh ||
+                  guiDo.cacPhan[0].nhan !== tt.nhan)) guiDo = null;
     dangGui = true; $('nutGui').disabled = true; $('nutGui').textContent = 'Đang gửi…';
     (guiDo ? Promise.resolve(guiDo) : chuanBi(tt)).then(function (g) {
       guiDo = g; return guiTiep();
