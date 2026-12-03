@@ -30,6 +30,8 @@
   .nut { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; font:inherit; font-weight:700; padding:14px 18px; border-radius:10px; cursor:pointer; margin-top:18px; }
   .nut svg { width:20px; height:20px; flex:none; }
   .nut-chon { background:var(--la-nhat); color:var(--la-dam); border:1.5px dashed var(--la); font-size:16px; }
+  .hai-nut { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+  .hai-nut .nut { margin-top:0; padding:14px 6px; gap:6px; font-size:15px; white-space:nowrap; }
   .nut-gui { background:var(--la-dam); color:#fff; border:1.5px solid var(--la-dam); font-size:18px; padding:15px 18px; }
   .nut-gui:active { background:var(--la-dam2); }
   .nut-gui:disabled { background:#9DBFA9; border-color:#9DBFA9; }
@@ -68,15 +70,20 @@
 <main id="manForm">
   <form id="f" class="the" novalidate autocomplete="on">
     <label class="o">Họ và tên của bạn *
-      <input type="text" id="hoTen" maxlength="100" autocomplete="name"></label>
+      <input type="text" id="hoTen" maxlength="100" autocomplete="name" autocapitalize="words"></label>
     <label class="o">Năm sinh *
       <input type="text" id="namSinh" inputmode="numeric" maxlength="4" placeholder="Ví dụ: 1990"></label>
     <label class="o">Ghi chú <i>(nếu cần)</i>
       <textarea id="ghiChu" rows="2" maxlength="1000"></textarea></label>
     <input type="text" id="bay" name="o_trong_khong_dien" tabindex="-1" autocomplete="off" class="an" aria-hidden="true">
 
-    <input type="file" id="chonTep" multiple accept="image/*,application/pdf" class="an">
-    <label for="chonTep" class="nut nut-chon" id="nutChon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg><span id="chuChon">Chọn ảnh / tệp</span></label>
+    <!-- 2 nut rieng (chu yeu cau 03/12): chung 1 nut "anh + PDF" thi Android mo trinh chon chi chon duoc tung tep / khong thay PDF -->
+    <input type="file" id="chonAnh" multiple accept="image/*" class="an">
+    <input type="file" id="chonPdf" multiple accept="application/pdf,.pdf" class="an">
+    <div class="hai-nut">
+      <label for="chonAnh" class="nut nut-chon" id="nutAnh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Chọn ảnh</span></label>
+      <label for="chonPdf" class="nut nut-chon" id="nutPdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span>Chọn tệp PDF</span></label>
+    </div>
     <ul id="dsTep"></ul>
     <div id="dem"></div>
 
@@ -119,6 +126,14 @@
     return m ? (DUOI[m[1].toLowerCase()] || '') : '';
   }
   function hopLe(loai) { return /^image\//.test(loai) || loai === 'application/pdf'; }
+  /** "nguyễn tài ĐỨC" -> "Nguyễn Tài Đức" (viet hoa chu dau moi tu, gop khoang trang). */
+  function vietHoaTen(s) {
+    s = String(s || '');
+    if (s.normalize) s = s.normalize('NFC');
+    return s.trim().split(/\s+/).map(function (w) {
+      return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+    }).join(' ');
+  }
   function mb(b) { return (b / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
 
   function veDanhSach() {
@@ -134,10 +149,9 @@
       li.appendChild(hinh); li.appendChild(ten); li.appendChild(xoa); ul.appendChild(li);
     });
     $('dem').textContent = danhSach.length ? ('Đã chọn ' + danhSach.length + ' tệp. Bấm nút trên để chọn thêm.') : '';
-    $('chuChon').textContent = danhSach.length ? 'Chọn thêm ảnh / tệp' : 'Chọn ảnh / tệp';
   }
 
-  $('chonTep').addEventListener('change', function (e) {
+  function khiChon(e) {
     var loi = [];
     Array.prototype.forEach.call(e.target.files, function (f) {
       if (danhSach.length >= TOI_DA_TEP) { loi.push('Tối đa ' + TOI_DA_TEP + ' tệp mỗi lần.'); return; }
@@ -148,7 +162,10 @@
     guiDo = null;
     baoLoi(loi.filter(function (x, i, a) { return a.indexOf(x) === i; }).join('\n'));
     veDanhSach();
-  });
+  }
+  $('chonAnh').addEventListener('change', khiChon);
+  $('chonPdf').addEventListener('change', khiChon);
+  $('hoTen').addEventListener('blur', function () { $('hoTen').value = vietHoaTen($('hoTen').value); });
 
   function baoLoi(s) { $('loi').textContent = s || ''; }
   function tienDo(s) { $('tienDo').textContent = s || ''; }
@@ -278,12 +295,13 @@
     e.preventDefault();
     if (dangGui) return;
     baoLoi('');
-    var tt = { hoTen: $('hoTen').value.trim(), namSinh: $('namSinh').value.trim(),
+    $('hoTen').value = vietHoaTen($('hoTen').value);
+    var tt = { hoTen: $('hoTen').value, namSinh: $('namSinh').value.trim(),
                ghiChu: $('ghiChu').value.trim(), bay: $('bay').value };
     var nam = new Date().getFullYear();
     if (!tt.hoTen) { baoLoi('Vui lòng nhập họ và tên.'); $('hoTen').focus(); return; }
     if (!/^\d{4}$/.test(tt.namSinh) || +tt.namSinh < 1900 || +tt.namSinh > nam) { baoLoi('Năm sinh gồm 4 chữ số, ví dụ 1990.'); $('namSinh').focus(); return; }
-    if (!danhSach.length) { baoLoi('Vui lòng bấm "Chọn ảnh / tệp" để chọn ít nhất 1 ảnh hoặc tệp.'); return; }
+    if (!danhSach.length) { baoLoi('Vui lòng bấm "Chọn ảnh" hoặc "Chọn tệp PDF" để chọn ít nhất 1 tệp.'); return; }
 
     // Doi ten / nam sinh sau lan loi -> chuan bi lai tu dau.
     if (guiDo && (guiDo.cacPhan[0].hoTen !== tt.hoTen || guiDo.cacPhan[0].namSinh !== tt.namSinh)) guiDo = null;
@@ -309,7 +327,7 @@
   }
 
   // Cho trang thu (test/) goi vao kiem tra.
-  window.__thu = { datLai: datLai, chiaPhan: chiaPhan, xuLy: xuLy, hanGio: hanGio, docBase64: docBase64,
+  window.__thu = { vietHoaTen: vietHoaTen, datLai: datLai, chiaPhan: chiaPhan, xuLy: xuLy, hanGio: hanGio, docBase64: docBase64,
     datHan: function (anh, gui) { HAN_XU_LY_ANH = anh; HAN_GUI_PHAN = gui; }, them: function (files) {
     Array.prototype.forEach.call(files, function (f) { danhSach.push({ file: f, url: URL.createObjectURL(f) }); }); veDanhSach(); } };
 })();
